@@ -1,0 +1,74 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: paper-collector-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    # ports:
+    #   - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+
+  redis:
+    image: redis:7-alpine
+    container_name: paper-collector-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  ai-service:
+    image: yuanlang111/paper-collector:ai-service-0.1.0
+    container_name: paper-collector-ai-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SERVER_PORT: 8081
+    dns:
+      - 223.5.5.5
+      - 119.29.29.29
+    expose:
+      - "8081"
+
+  paper-service:
+    image: yuanlang111/paper-collector:paper-service-0.1.0
+    container_name: paper-collector-paper-service
+    restart: unless-stopped
+    depends_on:
+      - mysql
+      - redis
+      - ai-service
+    env_file:
+      - .env
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/research_paper_db?characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      AI_API: http://ai-service:8081
+    dns:
+      - 223.5.5.5
+      - 119.29.29.29
+    expose:
+      - "8080"
+
+  front:
+    image: yuanlang111/paper-collector:front-0.1.0
+    container_name: paper-collector-front
+    restart: unless-stopped
+    depends_on:
+      - paper-service
+    ports:
+      - "80:80"
+
+volumes:
+  mysql-data:
